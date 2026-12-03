@@ -1,0 +1,20 @@
+{
+  "yolo11": 2594520,
+  "ACSF": 2456923,
+  "ACSF4": 2837444,
+  "SBFE4": 3911620,
+  "SBFE+ACSF-4": 2877384,
+  "SBFE": 3271771,
+  "SE": 2607320,
+  "ECA": 2594532,
+  "CBAM": 2607712,
+  "CoordAtt": 2609592,
+  "SD_MDA": 2626576,
+  "Channel_Only": 2607832,
+  "Spatial_Only": 2594528,
+  "CBAM_style": 2607840,
+  "Shared_Decision": 2607848,
+  "yolo11_C3k2_RIMSC_KW": 2569172,
+  "SBFEv2": 2606164,
+  "ACSFv2": 2616080
+}

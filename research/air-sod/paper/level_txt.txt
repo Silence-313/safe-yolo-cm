@@ -1,0 +1,5 @@
+For reference, on VisDrone the deepest level produces almost no detections: stride 8 accounts
+for 81.9\% of detections, stride 16 for 16.9\% and stride 32 for 1.2\% on the baseline, and
+78.7/19.8/1.5/0.0\% with a stride-4 level present. The pyramid is inverted with respect to
+compute, reproducing and sharpening the observation of SPNet \cite{wang2026spnet}.
+

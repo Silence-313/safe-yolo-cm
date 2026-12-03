@@ -1,0 +1,5 @@
+77% of the cost of adding a P2 level is spent in the head, not in fusion
+At matched compute, input resolution beats architectural P2 branches by 0.02-0.07 AP
+Raising resolution from 640 to 1152 adds +0.087 AP at unchanged batch-1 latency
+Positive assignment collapses onto the finest level, predicting where P2 fails
+A zero-initialised gate removes P2 harm on a dataset that does not need the scale

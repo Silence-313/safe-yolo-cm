@@ -1,0 +1,4 @@
+# 只需要在你的YAML中修改Head部分：
+head:
+  # 输入四个尺度的特征
+  - [[31, 32, 33, 34], 1, TGSPYOLO11FourScale, [1]]  # [p2, p3, p4, p5], nc=1

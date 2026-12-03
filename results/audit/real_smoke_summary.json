@@ -1,0 +1,26 @@
+{
+  "yolo11": {
+    "epochs": 1,
+    "map50": 0.0,
+    "map50_95": 0.0,
+    "best_exists": true,
+    "last_exists": true,
+    "run": "/Users/xuejingchen/Desktop/vscode/SAFE-yolo/runs/real_smoke_fixed/real_smoke_yolo11"
+  },
+  "SBFEv2": {
+    "epochs": 1,
+    "map50": 0.0,
+    "map50_95": 0.0,
+    "best_exists": true,
+    "last_exists": true,
+    "run": "/Users/xuejingchen/Desktop/vscode/SAFE-yolo/runs/real_smoke_fixed/real_smoke_SBFEv2"
+  },
+  "ACSFv2": {
+    "epochs": 1,
+    "map50": 0.0,
+    "map50_95": 0.0,
+    "best_exists": true,
+    "last_exists": true,
+    "run": "/Users/xuejingchen/Desktop/vscode/SAFE-yolo/runs/real_smoke_fixed/real_smoke_ACSFv2"
+  }
+}

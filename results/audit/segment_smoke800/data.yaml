@@ -1,0 +1,29 @@
+path: /Users/xuejingchen/Desktop/vscode/yolo-cm-new
+train: /Users/xuejingchen/Desktop/vscode/SAFE-yolo/configs/data/splits/segment_v1/train.txt
+val: /Users/xuejingchen/Desktop/vscode/SAFE-yolo/results/audit/segment_smoke800/val.txt
+test: /Users/xuejingchen/Desktop/vscode/SAFE-yolo/configs/data/splits/segment_v1/test.txt
+names:
+  0: rice leaf roller
+  1: rice leaf caterpillar
+  2: paddy stem maggot
+  3: asiatic rice borer
+  4: yellow rice borer
+  5: rice gall midge
+  6: Rice Stemfly
+  7: brown plant hopper
+  8: white backed plant hopper
+  9: small brown plant hopper
+  10: rice water weevil
+  11: rice leafhopper
+  12: grain spreader thrips
+  13: rice shell pest
+  14: grub
+  15: mole cricket
+  16: wireworm
+  17: white margined moth
+  18: black cutworm
+  19: large cutworm
+  20: yellow cutworm
+  21: red spider
+  22: corn borer
+  23: army worm

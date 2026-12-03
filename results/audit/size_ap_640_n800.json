@@ -1,0 +1,86 @@
+[
+  {
+    "weights": "/Users/xuejingchen/Desktop/vscode/yolo-cm-new/Pest24_Ablation_Study/Exp1.5_YOLOv11_Original__NoAug/best.pt",
+    "params_M": 2.586832,
+    "imgsz": 640,
+    "device": "mps",
+    "AP": {
+      "all": 0.3721867153937016,
+      "small": 0.24616199930489002,
+      "medium": 0.46052276902098077,
+      "large": -1.0
+    }
+  },
+  {
+    "weights": "/Users/xuejingchen/Desktop/vscode/yolo-cm-new/Pest24_Ablation_Study/Exp9_YOLO11n+SDMDA-Full_50/weights/best.pt",
+    "params_M": 48.720632,
+    "imgsz": 640,
+    "device": "mps",
+    "AP": {
+      "all": 0.395564069425514,
+      "small": 0.2760571393362419,
+      "medium": 0.47887885197696944,
+      "large": -1.0
+    }
+  },
+  {
+    "weights": "/Users/xuejingchen/Desktop/vscode/yolo-cm-new/Pest24_Ablation_Study/Exp19_YOLO11n+ACSF4/best.pt",
+    "params_M": 53.916276,
+    "imgsz": 640,
+    "device": "mps",
+    "AP": {
+      "all": 0.4323846964159731,
+      "small": 0.3011765709889905,
+      "medium": 0.5066789708083163,
+      "large": -1.0
+    }
+  },
+  {
+    "weights": "/Users/xuejingchen/Desktop/vscode/yolo-cm-new/Pest24_Ablation_Study/Exp21_YOLO11n+STIoU/best.pt",
+    "params_M": 2.586832,
+    "imgsz": 640,
+    "device": "mps",
+    "AP": {
+      "all": 0.05916441720300376,
+      "small": 0.0381976299000352,
+      "medium": 0.08439607734961786,
+      "large": -1.0
+    }
+  },
+  {
+    "weights": "/Users/xuejingchen/Desktop/vscode/yolo-cm-new/Pest24_Ablation_Study/Exp22_YOLO11n+STIoU+SBFE4/best.pt",
+    "params_M": 53.925492,
+    "imgsz": 640,
+    "device": "mps",
+    "AP": {
+      "all": 0.19460498303648863,
+      "small": 0.15279855674299467,
+      "medium": 0.23643808034501815,
+      "large": -1.0
+    }
+  },
+  {
+    "weights": "/Users/xuejingchen/Desktop/vscode/yolo-cm-new/Pest24_Ablation_Study/Exp23_YOLO11n+STIoU+ACSF4/best.pt",
+    "params_M": 53.916276,
+    "imgsz": 640,
+    "device": "mps",
+    "AP": {
+      "all": 0.17168913056106924,
+      "small": 0.11689997952603993,
+      "medium": 0.22071918804903948,
+      "large": -1.0
+    }
+  },
+  {
+    "weights": "/Users/xuejingchen/Desktop/vscode/yolo-cm-new/Pest24_Ablation_Study/Exp24_YOLO_SAFE/weights/best.pt",
+    "params_M": 52.594296,
+    "imgsz": 640,
+    "device": "mps",
+    "AP": {
+      "all": 0.14949657689994675,
+      "small": 0.10981357221786844,
+      "medium": 0.1997604252799967,
+      "large": -1.0
+    }
+  }
+]

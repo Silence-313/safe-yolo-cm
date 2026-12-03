@@ -1,0 +1,26 @@
+[
+  {
+    "weights": "/Users/xuejingchen/Desktop/vscode/yolo-cm-new/Pest24_Ablation_Study/Exp1.5_YOLOv11_Original__NoAug/best.pt",
+    "params_M": 2.586832,
+    "imgsz": 800,
+    "device": "mps",
+    "AP": {
+      "all": 0.20526754554192841,
+      "small": 0.15528700589204628,
+      "medium": 0.2634640447996239,
+      "large": -1.0
+    }
+  },
+  {
+    "weights": "/Users/xuejingchen/Desktop/vscode/yolo-cm-new/Pest24_Ablation_Study/Exp19_YOLO11n+ACSF4/best.pt",
+    "params_M": 53.916276,
+    "imgsz": 800,
+    "device": "mps",
+    "AP": {
+      "all": 0.23910650285995574,
+      "small": 0.18785322026589799,
+      "medium": 0.30833920379201224,
+      "large": -1.0
+    }
+  }
+]

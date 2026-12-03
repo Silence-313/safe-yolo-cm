@@ -1,0 +1,2 @@
+# 在你的 custom_yolo.yaml 中尝试：
+- [-1, 3, C3k2_RIMSC_KW, [256, False, 0.25]]

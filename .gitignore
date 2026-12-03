@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pt
+runs/
+Pest24/
+*.tar.gz
+.DS_Store
+
+# 数据与权重（公开数据集与 COCO 预训练权重，不入库）
+data/
+weights/
+size_ap_cache/
+*.jpg
+*.png
+!research/air-sod/figures/*.png
+*.zip

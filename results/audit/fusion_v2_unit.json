@@ -1,0 +1,119 @@
+{
+  "standalone": {
+    "SBFEv2": {
+      "params": 13818,
+      "shapes": [
+        [
+          2,
+          32,
+          65,
+          65
+        ],
+        [
+          2,
+          64,
+          33,
+          33
+        ],
+        [
+          2,
+          128,
+          17,
+          17
+        ],
+        [
+          2,
+          256,
+          9,
+          9
+        ]
+      ],
+      "all_gradients_finite": true
+    },
+    "ACSFv2": {
+      "params": 25620,
+      "shapes": [
+        [
+          2,
+          32,
+          65,
+          65
+        ],
+        [
+          2,
+          64,
+          33,
+          33
+        ],
+        [
+          2,
+          128,
+          17,
+          17
+        ],
+        [
+          2,
+          256,
+          9,
+          9
+        ]
+      ],
+      "all_gradients_finite": true
+    }
+  },
+  "models": {
+    "SBFEv2": {
+      "params": 2606164,
+      "loss_sum": 30.945556640625,
+      "feature_shapes": [
+        [
+          2,
+          64,
+          32,
+          32
+        ],
+        [
+          2,
+          128,
+          16,
+          16
+        ],
+        [
+          2,
+          256,
+          8,
+          8
+        ]
+      ],
+      "all_fusion_gradients_finite": true,
+      "first_23_layers_match_baseline": true
+    },
+    "ACSFv2": {
+      "params": 2616080,
+      "loss_sum": 30.534927368164062,
+      "feature_shapes": [
+        [
+          2,
+          64,
+          32,
+          32
+        ],
+        [
+          2,
+          128,
+          16,
+          16
+        ],
+        [
+          2,
+          256,
+          8,
+          8
+        ]
+      ],
+      "all_fusion_gradients_finite": true,
+      "first_23_layers_match_baseline": true
+    }
+  },
+  "baseline_params_24cls": 2594520
+}

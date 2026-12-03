@@ -1,0 +1,758 @@
+\documentclass[preprint,12pt]{elsarticle}
+
+\usepackage{fontspec}
+\setmainfont{lmroman10-regular.otf}[BoldFont=lmroman10-bold.otf,ItalicFont=lmroman10-italic.otf,BoldItalicFont=lmroman10-bolditalic.otf]
+\setsansfont{lmsans10-regular.otf}[BoldFont=lmsans10-bold.otf]
+\setmonofont{lmmono10-regular.otf}
+\usepackage{unicode-math}
+\setmathfont{latinmodern-math.otf}
+\usepackage{amsmath}
+\usepackage[left=1.15in,right=1.15in,top=1.25in,bottom=1.15in]{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\setlength{\emergencystretch}{3em}
+\hyphenpenalty=1000
+
+\journal{Neurocomputing}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{More Pixels or More Scales? Input Resolution Dominates High-Resolution Architectural Branches for Aerial Small-Object Detection}
+
+\author[a]{Mo Chen\fnref{orcid}}
+\affiliation[a]{organization={Beijing Technology and Business University},
+  addressline={School of Computer Science and Engineering},
+  city={Beijing}, postcode={100048}, country={China}}
+\fntext[orcid]{ORCID: 0009-0004-3182-3525}
+
+\begin{abstract}
+Aerial detectors are made to see small objects in one of two ways: by adding a stride-4 detection
+level (``P2'') with a cross-scale fusion block, or by simply raising the input resolution. The
+first is an active architectural literature; the second is known to help \emph{a priori} and is
+exploited in super-resolution and adaptive-inference work, but the two are rarely compared at
+matched compute. We do that under a single protocol with three seeds. First, the architectural route is expensive where it counts:
+77.2\% of the computation it adds lands in the \emph{detection head}, not in the fusion module
+(2.5\%), so designs that differ only in their fusion operator differ little in cost. Second, on
+VisDrone the best architectural design we could build reaches $+0.0141$ AP for $4.\!5\times$ the
+baseline compute, of which the append-and-fuse variant captures $+0.0118$ at $1.\!8\times$. Third,
+raising the input resolution from 640 to 1152 raises AP from 0.1458 to 0.2331: five times the
+architectural gain, at 71\% of the most expensive design's GFLOPs and with single-image latency
+unchanged at 4.0\,ms, because fixed per-inference overhead dominates at this model scale. At matched
+compute the resolution route leads by 0.02--0.07 AP, and its advantage grows with the budget; on
+UAVDT, where every architectural variant is neutral or harmful, raising the resolution to 800 is
+the only intervention in our suite that is not negative. Fourth, a mechanism explains both results
+and tells us where they stop: adding a stride-4 level moves 79--92\% of positive anchor assignments
+onto that level, so the detector's operating scale shifts whether or not the data needs it. The
+first question is therefore not how to add a scale but whether to add pixels, and we give two
+one-epoch measurements (the positive-assignment share and the object-size distribution after
+letterboxing) that answer it. \end{abstract}
+
+\begin{keyword}
+small object detection \sep feature pyramid \sep aerial imagery \sep transfer learning \sep efficiency \sep VisDrone \sep AI-TOD \sep UAVDT
+\end{keyword}
+
+\end{frontmatter}
+
+%-----------------------------------------------------------------------
+\section{Introduction}
+\label{sec:intro}
+
+Detecting small objects in aerial images is limited less by the detector's capacity than by the spatial resolution at which it operates.
+A 32$\times$32 object in a 1400$\times$1050 frame becomes 14 pixels once the frame is letterboxed to 640, and a stride-4 feature map is the first level at which such an object spans more than three cells.
+Consequently, a large body of work adds a stride-4 detection branch (usually called P2), often together with a new multi-scale fusion block \cite{zhang2024ffca,du2025cfpt,wang2023gold,kong2024dronedetr}.
+Two things about this practice are poorly characterised.
+The first is cost.
+Papers typically report the extra GFLOPs and move on, without saying where they are spent.
+The second is reproducibility of the benefit: on the same dataset, published gains from ``adding P2 plus a fusion module'' range from negative to more than one mAP point, and the comparisons are usually made against a baseline that differs in more than the module under study.
+This paper reports a controlled study aimed at both questions.
+We fix a single protocol: YOLO11n at 640$\times$640, COCO-initialised, 50 epochs, three seeds, COCO-style evaluation with ignore regions injected as \texttt{iscrowd}, and vary one thing at a time.
+Four findings emerge, in the order in which we obtained them.
+\textbf{(i) The cost is in the head.} For the strongest architectural configuration in our study,
+77.2\% of the 28.79 GFLOPs is spent in the detection head, 2.5\% in the fusion module, and the rest
+in the backbone and the new branch. Inside the head, most of it is spent in the box-regression
+branch, which is still built from full $3\times3$ convolutions while the classification branch has
+long used depthwise-separable ones. \textbf{(ii) Adding P2 without fusion hurts, and fusion without P2 does nothing.} The two ingredients
+interact: $+0.0141$ AP when both are present, $-0.0053$ when only the scale is added, $+0.0004$ when
+only fusion is added. \textbf{(iii) Wiring order dominates the rest of the architectural choices.} The framework restores
+pretrained weights by key, and keys contain layer indices. Inserting layers into the neck (the
+natural way to build a P2 branch) renumbers every downstream layer, so their pretrained weights are
+silently discarded. We measure the transfer ratio directly and find it falls from 89.8\% (baseline)
+to 49.5\% (insertion). Appending the same branch at the end of the neck keeps it at 66--67\%. Holding the architecture essentially fixed and changing only this factor moves AP by 0.013. This
+turns into a design rule we call \emph{append-and-fuse}: no new layer type, expressible entirely in
+the model configuration, reaching $+0.0118$ AP at 11.14 GFLOPs and $+0.0127$ at 15.63. \textbf{(iv) The whole architectural family is dominated by an intervention that changes no
+architecture at all.} After establishing (i)--(iii) we asked the question we should have asked
+first: if the goal is to make objects occupy more pixels, why modify the network rather than the
+input? Holding everything else fixed, raising the input resolution from 640 to 1152 raises AP from
+0.1458 to 0.2331 (five times the largest architectural gain in this study) at 71\% of the most
+expensive design's GFLOPs, and at batch 1 it costs no measurable latency. At every matched compute
+level the resolution route leads by 0.02--0.07 AP, and on UAVDT, where every architectural variant
+is neutral or harmful, it is the only intervention that is not negative. We stress that the
+\emph{effect} of input resolution on small objects is well known and exploited in super-resolution,
+adaptive-inference and systems work (Section~\ref{sec:related}); what has been missing is the
+like-for-like comparison at matched compute that tells a practitioner which of the two purchases to
+make, and the mechanism that predicts where each stops. We also report what did \emph{not} work, because the negative results shaped the conclusions: a
+narrow-band decoupled-fusion module, an iso-cost width allocation, a reduced DFL bin count, and a
+depthwise-separable regression head were each implemented and each failed, all for the same
+reason, they reduce the capacity of the detection head. Finally, we show that GFLOPs are a
+reasonable proxy for throughput but a poor one for single-image latency. Our contributions are:
+\begin{itemize}
+  \item A layer-level accounting of the cost of high-resolution multi-scale fusion, showing that the
+  detection head, and specifically its regression branch, dominate. \item A controlled demonstration that \emph{weight-transfer compatibility} (determined by the
+  wiring order of the new branch) is a first-order architectural factor worth 0.013 AP, larger than
+  the differences between fusion operators, and the \emph{append-and-fuse} rule that follows from it. \item A controlled head-to-head comparison of the architectural and resolution routes at matched
+  compute, with measured latency at two batch sizes, showing that the resolution route dominates
+  across the whole budget range and is the only one that helps on a dataset where the architectural
+  route fails. \item A mechanism (the collapse of positive assignment onto the finest level) that explains both
+  the ceiling of the architectural route and the boundary beyond which neither route helps, together
+  with two one-epoch measurements that predict the outcome for a new dataset. \item Four implemented and falsified structural alternatives, and a latency study showing where
+  GFLOPs mislead. \end{itemize}
+
+%-----------------------------------------------------------------------
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Small object detection in aerial images.}
+The VisDrone challenge \cite{zhu2021visdrone}, AI-TOD \cite{wang2021aitod} and the UAVDT benchmark
+\cite{du2018uavdt} established drone-view detection as a task; AI-TOD in particular pushes mean
+object size to about 12.8 pixels. Surveys organise the field around representation, context,
+augmentation and loss design \cite{chen2020survey}, and a recurring theme is that assignment and
+loss must be adapted when boxes cover only a few pixels \cite{gong2021fusion,wang2021nwd}. On the
+architectural side, FFCA-YOLO \cite{zhang2024ffca} adds lightweight feature-enhancement and context
+modules, CFPT \cite{du2025cfpt} replaces the upsampling path with cross-layer attention, Gold-YOLO
+\cite{wang2023gold} introduces a gather-and-distribute fusion stage and Drone-DETR
+\cite{kong2024dronedetr} adapts a DETR-style detector. SPNet \cite{wang2026spnet} makes an
+observation closest to ours (that the deepest pyramid level contributes few detections) and
+reallocates budget towards shallow levels. FPN-style fusion itself dates to \cite{lin2017fpn}. Our
+study differs from this line in that we hold the architecture family fixed and measure \emph{where}
+the cost goes and \emph{which} choice dominates, rather than proposing another block. \paragraph{Efficient high-resolution detection.}
+QueryDet \cite{yang2022querydet} and CEASC \cite{du2023ceasc} exploit sparsity: high-resolution
+computation is restricted to positions likely to contain objects. ESOD \cite{liu2024esod} does the
+same for ultra-high-resolution images, and SAHI \cite{akyon2022sahi} achieves a related effect at
+inference time by slicing. These methods reduce compute without reducing head capacity, which is
+precisely the property our falsified alternatives lacked. We analyse, but do not implement, the
+sparse route: on VisDrone the fraction of spatial blocks containing any object is 11.0\% at 8\,px
+and 21.4\% at 32\,px, but a two-layer $3\times3$ head must dilate the selection by two cells, and
+predictions rather than ground truth must drive selection at test time. The realistic gain is
+therefore a factor of two to three, and our latency measurements suggest a GPU would not realise it. \paragraph{Input resolution as an alternative axis.}
+That input scale matters for small objects is well established, and it is exploited in three
+distinct ways. Super-resolution methods upsample either the image or the feature map before
+detection \cite{fang2021superres,liu2024superres,noh2019better}. Adaptive-inference methods let the
+network choose a resolution per input, allocating computation where it is needed
+\cite{yang2020rans,gebre2025adaptive}. Systems work characterises the latency side of the same
+knob \cite{zhang2026latency,yan2022scale}, and the general observation that
+accuracy and latency trade off along the input-size axis is taken for granted in deployment. What this literature does not provide is a controlled, like-for-like comparison against the
+\emph{architectural} route at matched compute, with both accuracy and measured latency, under one
+training protocol. Individual papers report a gain from adding resolution, and separate papers
+report a gain from adding a high-resolution level; without a common baseline it is impossible to
+tell which purchase is the better one. That comparison, and the mechanism that predicts where each
+route stops, is what we contribute. Our measurements also quantify the latency side at the model
+scale where the two regimes cross. \section{Controlled Analysis of High-Resolution Fusion}
+\label{sec:analysis}
+
+\subsection{Protocol}
+\label{sec:protocol}
+
+All experiments use VisDrone2019-DET \cite{zhu2021visdrone} (6{,}034/1{,}285/1{,}310 train/val/test images, 10 classes), split by video sequence so that neither images nor sequences leak.
+Training is YOLO11n \cite{khanam2024yolo11} at $640\times640$, batch 16, AdamW with $\mathrm{lr}_0=3\times10^{-4}$, 50 epochs, mosaic 0.4 closed for the last 20 epochs, scale 0.3, no rotation, initialised from COCO-pretrained weights.
+Every configuration is trained with three seeds (0/1/2).
+Evaluation is COCO-style at \texttt{maxDets}=500 because single images contain up to 902 objects, with VisDrone ignore regions injected as \texttt{iscrowd}=1 so that unannotated objects are not counted as false positives.
+We report AP, AP$_{50}$ and AP$_S$.
+The baseline's seed standard deviation is 0.0010 AP, so we treat $2\sigma=0.0020$ as the significance threshold and additionally check whether seed intervals overlap, which for $n=3$ is more informative than a $t$-test.
+\subsection{The scale and the fusion interact}
+
+Individually, neither half of the standard recipe works. Adding a stride-4 branch without a fusion
+block (10.84 GFLOPs) gives $-0.0053$ AP; adding a four-scale fusion block without the extra level
+is worse still, because the block must then project the existing three scales to a common width. They help only together, which is why the published results move in lockstep. \subsection{Where the FLOPs go}
+
+Table~\ref{tab:cost} decomposes the cost. Of the 22.5 GFLOPs the best fusion design adds,
+20.5 (91.3\%) land in the detection head, 1.2 in the extra high-resolution features and only 0.73
+(3.2\%) in the fusion module itself. The head's cost splits between a box-regression branch that is
+still fully convolutional (44.5\% of the model total) and a classification branch whose intermediate
+width is inherited from the input, so its $1\times1$ projections operate at 256 channels to predict
+ten classes (32.6\%). Any proposal that changes only the fusion operator therefore leaves the
+dominant term untouched. \begin{table}[t]
+\centering
+\caption{Cost anatomy of the best fusion configuration (GFLOPs, $640\times640$, $2\times$MACs).}
+\label{tab:cost}
+\begin{tabular}{lrr}
+\toprule
+Component & GFLOPs & share \\
+\midrule
+Detection head & 22.21 & 77.2\% \\
+\quad box-regression branch & 12.81 & 44.5\% \\
+\quad classification branch & 9.40 & 32.6\% \\
+Fusion module & 0.73 & 2.5\% \\
+Backbone and P2 branch & 5.86 & 20.3\% \\
+\midrule
+Total & 28.80 & 100\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The width--accuracy frontier}
+\label{sec:frontier}
+
+Because fusion modules project every scale to a common width so that the tensors can be added, the head width becomes a free parameter with a large cost.
+Measuring it gives a smooth, monotone curve: relative to the baseline, fusion widths of 32, 64, 128 and 256 yield $-0.0060$, $+0.0049$, $+0.0087$ and $+0.0141$ AP at 10.33, 12.20, 16.46 and 28.79 GFLOPs.
+There is no interior optimum: accuracy grows roughly linearly in log-width, so the choice is a budget decision, and the common practice of unifying to the largest width sits at the expensive end.
+Below width 64 the curve collapses.
+The reason is an information bottleneck rather than arithmetic: at width 32 the head receives 32 channels at 160$\times$160, and a detection head of the form used here cannot recover from that.
+This is also why the iso-cost allocation of Section~\ref{sec:falsified} fails.
+
+%-----------------------------------------------------------------------
+\section{Append-and-Fuse}
+\label{sec:method}
+
+\subsection{Weight-transfer compatibility}
+\label{sec:transfer}
+
+The framework restores pretrained weights by matching state-dictionary keys, and keys encode layer indices.
+Adding a stride-4 branch in the middle of the neck (the natural construction, since the branch must be concatenated with a backbone feature and then consumed by the head) renumbers every subsequent layer.
+Their pretrained tensors are then silently dropped, and only the layers before the insertion point (plus, in our configurations, a fraction that happens to keep its shape) are restored.
+We measure this directly: for each model we count how many of its state-dictionary entries match the COCO checkpoint by key \emph{and} shape.
+The baseline reaches 89.8\%.
+Every insertion-style model in our suite lands at 46--51\%, regardless of what module was inserted; a control that inserts three \emph{zero-initialised} branches (which change nothing functionally at step zero) also falls to 53.8\%.
+The loss is therefore caused by the act of insertion, not by the inserted module.
+\subsection{The rule}
+\label{sec:rule}
+
+Append-and-fuse keeps layers $0\ldots22$ of YOLO11n exactly as pretrained, and builds the extra detection input after them:
+\begin{enumerate}
+  \item upsample the P3 output (layer 16) to stride 4;
+  \item concatenate it with the backbone's stride-4 feature (layer 2) and refine with a C3k2 block;
+  \item fuse the four detection inputs $\{$P2$'$, P3, P4, P5$\}$ with a gated multi-scale fusion at width $w$;
+  \item feed the four fused tensors to the head. \end{enumerate}
+The construction is expressible purely in the model configuration; no new layer type is needed. \subsection{Why it works}
+
+Inserting layers shifts every downstream index, so the COCO-pretrained weights of the neck and head
+no longer match their new positions and the transfer ratio falls from 89.8\% to 49.5\%; appending
+leaves all indices untouched and preserves 66.3\%. The mechanism is not capacity (a
+parameter-matched control with 53.8\% transfer gains only $+0.0006$) but the amount of pretrained
+function that survives the edit. This is a property of the fine-tuning regime, and it is measured
+before any training run. \section{Experiments}
+\label{sec:exp}
+
+\subsection{Main results}
+\label{sec:main}
+
+Table~\ref{tab:main} reports the full suite. Three registrations of append-and-fuse dominate the
+architectural frontier at their respective costs: 0.1576 ($+0.0118$) at 11.14 GFLOPs against 0.1507
+($+0.0049$) for the width-matched insertion design at 12.20; 0.1585 ($+0.0127$) at 15.63 against
+0.1545 ($+0.0087$) at 16.46; and the most expensive model in the suite, an insertion design at 28.79
+GFLOPs, reaches only 0.1599 ($+0.0141$), within noise of the 15.63-GFLOPs member. Seed intervals are
+disjoint across each same-cost pair: 0.1579/0.1585/0.1563 against 0.1510/0.1508/0.1502. Section~\ref{sec:resolution}
+shows that this entire frontier is dominated by simply raising the input resolution. \begin{table}[t]
+\centering
+\caption{All configurations, VisDrone val, mean of three seeds. $\Delta$ is relative to the YOLO11n baseline (AP 0.1458, AP$_S$ 0.0534). ``Transfer'' is the fraction of state-dictionary entries restored from the COCO checkpoint.}
+\label{tab:main}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\toprule
+Model & GFLOPs & Transfer & AP & $\Delta$AP & AP$_S$ & $\Delta$AP$_S$ \\
+\midrule
+baseline & 6.32 & 89.8\% & 0.1458 & (& 0.0534 &) \\
+param-matched control & 7.89 & 53.8\% & 0.1464 & $+0.0006$ & 0.0547 & $+0.0013$ \\
+\midrule
+insertion fusion, $w{=}32$ & 10.33 & 49.5\% & 0.1398 & $-0.0060$ & 0.0592 & $+0.0058$ \\
+insertion, native width & 10.84 & 50.1\% & 0.1405 & $-0.0053$ & 0.0580 & $+0.0046$ \\
+\textbf{append P2} & \textbf{10.16} & 67.1\% & 0.1534 & $+0.0076$ & 0.0629 & $+0.0095$ \\
+\textbf{append-and-fuse, $w{=}64$} & \textbf{11.14} & 66.3\% & \textbf{0.1576} & $\mathbf{+0.0118}$ & 0.0688 & $+0.0154$ \\
+insertion fusion, $w{=}64$ & 12.20 & 49.5\% & 0.1507 & $+0.0049$ & 0.0663 & $+0.0129$ \\
+\textbf{append-and-fuse, $w{=}128$} & \textbf{15.63} & 66.3\% & \textbf{0.1585} & $\mathbf{+0.0127}$ & 0.0712 & $+0.0178$ \\
+insertion fusion, $w{=}128$ & 16.46 & 49.5\% & 0.1545 & $+0.0087$ & 0.0693 & $+0.0159$ \\
+insertion fusion, $w{=}256$ & 28.79 & 49.5\% & 0.1599 & $+0.0141$ & 0.0737 & $+0.0204$ \\
+\bottomrule
+\end{tabular}}
+\smallskip
+\raggedright\footnotesize $^{\dagger}$ six seeds; the other entries use three. \end{table}
+
+
+
+\subsection{Ablations and controls}
+\label{sec:ablations}
+
+Three points isolate the effect. \emph{Capacity} is not the explanation: a control that adds
+three zero-initialised residual branches to the baseline, taking it from 2.59M to 3.45M
+parameters while leaving the function at initialisation untouched, gains $+0.0006$ AP, nothing,
+despite exceeding the parameter count of every proposed model. \emph{Wiring} is the explanation:
+appending the P2 branch instead of inserting it, at the same native widths and with a standard
+head, moves AP from $-0.0053$ to $+0.0076$, and adding fusion on top brings it to $+0.0118$. \emph{Width} matters comparatively little once transfer is preserved: within the append family,
+widths of 64 and 128 give $+0.0118$ and $+0.0127$, as flat as the insertion frontier. \subsection{Falsified alternatives}
+\label{sec:falsified}
+
+Four structural alternatives failed for one reason: each reduces the capacity of the detection head,
+which is what buys accuracy here (Table~\ref{tab:falsified}).
+
+\begin{table}[t]
+\centering
+\caption{Implemented and falsified structural alternatives (VisDrone, three seeds).}
+\label{tab:falsified}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llrr}
+\toprule
+Design & What it changes & GFLOPs & AP \\
+\midrule
+baseline & --- & 6.32 & 0.1458 \\
+narrow-band decoupled fusion & exchange width 32, head 64/128/256/256 & 13.08 & 0.1500 \\
+iso-cost width allocation & widths $\propto 1/\sqrt{\text{area}}$ & 10.84 & 0.1392 \\
+reduced DFL bins & 8 instead of 16 & 11.86 & 0.1495 \\
+depthwise-separable regression & full $3\times3 \to$ depthwise & 8.92 & 0.1357 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+The decoupled variant separates the width used for cross-scale exchange from the per-level head width
+and lands below the simpler alternative of setting the fusion width to 64 uniformly (0.1507 at 12.20
+GFLOPs), so the decoupling is unnecessary complexity. Iso-cost allocation makes every level equally
+expensive, which is exactly YOLO's default schedule, and shows that equalising cost ignores the
+difference in \emph{information} requirement between levels. Halving the DFL bins saves 28--29\% of
+GFLOPs at widths 64 and 128 at a cost of 0.0050--0.0058 AP, leaving the operating point on the same
+frontier. The depthwise regression branch cuts the head from 22.2 to 2.35 GFLOPs but falls below the
+baseline, with the loss concentrated in localisation (AP$_{50}$ drops by 0.006, AP$_L$ by 0.037):
+full channel mixing is needed for sub-pixel box precision.
+
+\subsection{Latency}
+\label{sec:latency}
+
+GFLOPs are commonly used as a proxy for speed. On an RTX 4090 at $640\times640$ they are a
+reasonable proxy for throughput but a poor one for single-image latency
+(Table~\ref{tab:latency}, Figure~\ref{fig:latency}). At batch 1 the 4.55$\times$ GFLOPs of the
+widest model cost only 29\% more latency, because fixed per-inference overheads dominate for so
+small a baseline; at batch 8 the same model costs 5.87$\times$, essentially the GFLOP ratio. Any conclusion about the practicality of a high-resolution branch therefore depends on the
+deployment regime, and a paper that reports only GFLOPs leaves that regime unspecified. The
+depthwise variant is the instructive exception: 1.41$\times$ the baseline's GFLOPs but
+4.73$\times$ its throughput cost, because depthwise convolutions have low arithmetic intensity
+and the GPU is not the binding resource. \begin{table}[t]
+\centering
+\caption{Measured latency, RTX 4090, $640\times640$, 30 iterations after 10 warm-up. The bottom row is the depthwise-head variant of Section~\ref{sec:falsified}.}
+\label{tab:latency}
+\begin{tabular}{lrrr}
+\toprule
+Model & GFLOPs & batch 1 (ms/img) & batch 8 (ms/img) \\
+\midrule
+baseline               & 6.32  & 4.04 & 0.55 \\
+Append-Fuse ($w{=}64$) & 11.14 & 4.88 & 1.19 \\
+Insert $w{=}64$        & 12.20 & 5.16 & 1.24 \\
+Append-Fuse ($w{=}128$)& 15.63 & 4.93 & 1.92 \\
+Insert $w{=}256$       & 28.79 & 5.22 & 3.23 \\
+depthwise head         & 8.92  & 5.32 & 2.60 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_latency.pdf}
+\caption{FLOPs predict throughput, not single-image latency. Both axes are normalised to the
+baseline, so the dotted diagonal is exact proportionality. At batch 1 the whole family stays
+within 1.3$\times$ of the baseline latency despite a 4.6$\times$ spread in GFLOPs; at batch 8
+the measurements follow the diagonal.}
+\label{fig:latency}
+\end{figure}
+
+\subsection{Qualitative behaviour}
+\label{sec:qual}
+
+Figure~\ref{fig:qual} shows a densely populated intersection from the VisDrone validation set,
+with the ground truth and the predictions of the baseline and of append-and-fuse. The scene
+contains 351 annotated objects, most of them a few pixels wide. At a confidence threshold of
+0.25 the baseline returns 205 detections and append-and-fuse 218. The difference is not
+concentrated in the large vehicles, which both models find, but in the rows of parked cars and
+the small vehicles at the far side of the intersection, which the baseline largely misses. This
+is the qualitative counterpart of the AP$_S$ column of Table~\ref{tab:main}. \begin{figure*}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_qualitative.pdf}
+\caption{Qualitative comparison on a VisDrone validation frame.
+(a) Ground truth, the YOLO11n baseline and append-and-fuse, at a confidence threshold of 0.25.
+(b) The region marked by the dashed box, at identical crop and scale in all three columns. Objects in the parking row and along the far kerb are recovered by the appended branch and
+missed by the baseline.}
+\label{fig:qual}
+\end{figure*}
+
+%-----------------------------------------------------------------------
+\section{Pixels or Scales?}
+\label{sec:resolution}
+
+Everything above modifies the network. We now ask whether the network is the right place to
+spend the compute at all. The mechanism we will analyse in Section~\ref{sec:generalize} is that
+small-object accuracy is governed by the \emph{operating scale} of the detector (how many pixels
+an object covers at the input) and adding a stride-4 level is only one way to change it. Raising
+the input resolution is the other, and it is the one practitioners reach for last because it is
+assumed to be expensive. \subsection{Protocol}
+
+We train the unmodified YOLO11n baseline at input sizes 640, 800, 960 and 1152, three seeds each,
+changing nothing else: same 50 epochs, same augmentation, same COCO initialisation, same
+optimiser. Every model is evaluated at the resolution it was trained at. GFLOPs are measured, not
+inferred from a scaling law, and grow quadratically with the input side
+(6.32, 9.88, 14.22 and 20.48 GFLOPs). \subsection{The effect is large and it is free at batch 1}
+
+Table~\ref{tab:resolution} and Figure~\ref{fig:resolution} give the result. Going from 640 to 1152
+raises AP from 0.1458 to 0.2331, an increase of 0.0873 (more than six times the largest
+architectural gain we measured on this dataset) and AP$_S$ from 0.0534 to 0.1319, a factor of
+2.5. The between-seed standard deviation stays at or below 0.0014 throughout, so the trend is not a
+sampling artefact. \begin{table}[t]
+\centering
+\caption{Input resolution sweep on VisDrone (three seeds; 800 has two). Latency is measured on an
+RTX 4090 with 25 iterations after warm-up.}
+\label{tab:resolution}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{rrrrrr}
+\toprule
+Input & GFLOPs & AP & AP$_S$ & latency batch 1 & latency batch 8 \\
+\midrule
+$640$  & 6.32  & $0.1458 \pm 0.0010$ & 0.0534 & 4.02\,ms & 0.55\,ms/img \\
+$800$  & 9.88  & $0.1790 \pm 0.0009$ & 0.0780 & 4.06\,ms & 0.84\,ms/img \\
+$960$  & 14.22 & $0.2060 \pm 0.0014$ & 0.1036 & 4.06\,ms & 1.28\,ms/img \\
+$1152$ & 20.48 & $0.2331 \pm 0.0004$ & 0.1319 & 4.07\,ms & 2.00\,ms/img \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+The latency column is what makes the comparison decisive. At batch 1, the four models take
+4.02, 4.06, 4.06 and 4.07\,ms per image: raising the input side by 1.8$\times$ costs nothing
+measurable, because at this model scale the fixed per-inference overhead dominates the arithmetic. A single-image application therefore gets $+0.087$ AP for free. At batch 8, where the arithmetic
+does dominate, the cost scales as expected (0.55 to 2.00\,ms per image) and the trade-off is a real
+one, but it is still a better trade than the architectural route, as the next subsection shows. \begin{figure*}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_resolution.pdf}
+\caption{Input resolution versus architectural scale on VisDrone.
+(a) AP against compute. Raising the input resolution (teal) moves the operating point far above
+every architectural design we built at 640 (ochre squares and triangle), and does so at lower
+GFLOPs than the fusion designs at comparable accuracy.
+(b) AP against single-image latency: the resolution sweep is a near-vertical line, i.e.\ the
+accuracy gain is obtained without a latency cost at batch 1.}
+\label{fig:resolution}
+\end{figure*}
+
+\subsection{Head to head at matched compute}
+
+Comparing the two routes at the same budget makes the ordering unambiguous
+(Figure~\ref{fig:resolution}a). At roughly 10 GFLOPs, resolution ($800$, 0.1790) beats the best
+append-and-fuse design ($11.14$, 0.1576) by $+0.021$; at roughly 15 GFLOPs, resolution ($960$,
+0.2060) beats append-and-fuse at width 128 ($15.63$, 0.1585) by $+0.048$; at the top of our range,
+resolution at 1152 (20.48, 0.2331) beats the 28.79-GFLOP insertion design (0.1599) by $+0.073$
+while using 71\% of its compute. The gap widens rather than closes with the budget, because the
+architectural frontier has already saturated: the three fusion designs lie within 0.0023 AP of each
+other across a 2.6$\times$ range of compute. The same holds in latency: the 28.79-GFLOP insertion
+design runs at 5.22\,ms per image against 4.07\,ms for the model at 1152, so the architectural
+route is simultaneously slower and less accurate. \subsection{The same holds where the architectural route fails}
+
+The architectural route fails on UAVDT: every variant we tried there is neutral or harmful
+(Section~\ref{sec:generalize}). Repeating the resolution sweep at input size 800, with the same
+protocol and three seeds, gives AP $0.1510 \pm 0.0098$ against $0.1421 \pm 0.0048$ for the 640
+baseline. The improvement is $+0.0089$, just inside the dataset's own two-standard-deviation
+threshold of 0.0095, and therefore positive but marginal; what is not marginal is the comparison
+with the architectural route, which is negative there.
+
+On AI-TOD, the dataset with the smallest objects, the same intervention is unambiguous: at input
+size 800 the baseline reaches AP $0.1415 \pm 0.0084$ and AP$_S$ $0.1374$, against
+$0.1173 \pm 0.0013$ and $0.1126$ at 640, for an improvement of $+0.0242$. That exceeds the largest
+architectural gain we obtained on this dataset ($+0.0151$ for the 28.79-GFLOP insertion design) at
+9.88 GFLOPs, i.e.\ at 34\% of its compute. Across the three datasets,
+then, the resolution route is the only intervention that is never negative and, at matched compute,
+the only one that is never dominated. The comparison that matters is the
+relative one: at 9.88 GFLOPs resolution reaches 0.1510, while append-and-fuse at 11.14 GFLOPs
+reaches 0.1298 and the 28.79-GFLOP insertion design reaches 0.1447. On the dataset where adding a
+level is counterproductive, adding pixels is both cheaper and better, and it is the only
+intervention in our entire suite that is not negative there. \subsection{A second detector scale}
+\label{sec:scale}
+
+All of the above uses YOLO11n. To check that the resolution effect is not an artefact of one model
+size we repeated the 640/960 comparison with YOLO11s, which has 9.43M parameters against 2.58M and
+21.6 GFLOPs against 6.32 at the same input. The pretrained weights load cleanly (493 of 499
+entries), so the comparison isolates model scale rather than transfer.
+
+\begin{table}[t]
+\centering
+\caption{Effect of input resolution across detector scales (VisDrone, three seeds each).}
+\label{tab:scale}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llrrr}
+\toprule
+Model & Input & GFLOPs & AP & AP$_S$ \\
+\midrule
+YOLO11n (2.58M) & 640 & 6.32 & $0.1458 \pm 0.0010$ & 0.0534 \\
+YOLO11n (2.58M) & 960 & 14.22 & $0.2060 \pm 0.0014$ & 0.1036 \\
+YOLO11s (9.43M) & 640 & 21.60 & $0.1933 \pm 0.0009$ & 0.0905 \\
+YOLO11s (9.43M) & 960 & 48.60 & $0.2526 \pm 0.0015$ & 0.1502 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Raising the input from 640 to 960 is worth $+0.0602$ AP for the small model and $+0.0593$ for the
+large one: the effect transfers almost exactly, and it is larger than the gap between the two model
+sizes at the same resolution ($+0.0475$ at 640). A practical consequence follows that we did not
+anticipate: YOLO11n at 960 reaches 0.2060 at 14.22 GFLOPs, while YOLO11s at 640 reaches only 0.1933
+at 21.60 GFLOPs. Spending the budget on pixels beats spending it on parameters by a comfortable
+margin, at least within the range we tested.
+
+Two caveats bound this. The larger model at 960 needs 48.6 GFLOPs, far outside the range of the
+architectural designs, so the two routes are not compared there on equal terms. And we have two
+scales, not a scaling law; we can say that the effect does not disappear when the model grows, not
+that it is invariant.
+
+\subsection{What this does and does not say}
+\label{sec:res-caveats}
+
+Two qualifications matter and are carried into Section~\ref{sec:limitations}. First, the resolution
+sweep was run on VisDrone and UAVDT, not on AI-TOD. Second, the two routes are not mutually exclusive,
+and our data do not exclude that a four-level detector at 1152 would beat a three-level detector at
+1152; we show only that at a fixed budget, moving the operating point by adding pixels dominates
+moving it by adding a level. ``Free at batch 1'' is likewise a statement about small models on a fast
+GPU with roughly 4\,ms of fixed overhead, at a larger model scale the arithmetic would dominate, and we
+report both batch sizes for that reason.
+
+%-----------------------------------------------------------------------
+\section{Does the Rule Generalize Across Datasets?}
+\label{sec:generalize}
+
+The study above is single-dataset. We therefore repeated the entire protocol on two further
+aerial datasets, changing nothing but the data. AI-TOD \cite{wang2021aitod} is the most
+extreme test for a high-resolution scale: objects are annotated down to 8 pixels and the
+median object is 11 pixels. UAVDT \cite{du2018uavdt} is the opposite case, a video
+benchmark of vehicles whose objects are markedly larger relative to the network input. \subsection{Datasets and protocol}
+
+AI-TOD (wo-xView release) supplies 11{,}213 training and 2{,}804 validation images of
+$800\times800$ pixels, 352{,}890 boxes over eight classes. UAVDT supplies 40{,}409 annotated
+frames of $1024\times540$ pixels; we use the official 20-sequence test split as validation and the
+remaining 30 sequences for training, filtering boxes that are mostly out of view, leaving 762{,}148
+boxes over three classes. Both are converted to YOLO format with out-of-range boxes clipped. All
+other settings are as in Section~\ref{sec:protocol}, with one exception: AI-TOD images are square,
+so letterboxing adds no padding and the same batch occupies roughly twice the activation memory. GSF4 exceeds 46\,GB on a 48\,GB L20 at batch 16, so every AI-TOD run uses batch 8, keeping the
+comparison within the dataset consistent. \subsection{Effect sizes are of the same order as seed noise}
+
+Table~\ref{tab:cross} reports the outcome. On VisDrone and AI-TOD the appendix construction
+is a significant improvement over the baseline; on UAVDT it is a significant loss. Applying
+the two-standard-deviation criterion \emph{of each dataset} (0.0020, 0.0026 and 0.0095
+respectively), append-and-fuse is $+0.0118$, $+0.0057$ and $-0.0122$ AP. \begin{table}[t]
+\centering
+\caption{Cross-dataset results (COCO AP, mean $\pm$ standard deviation of three seeds).
+``Insert'' denotes wrapping the four scales into one fusion block inside the neck;
+``Append'' denotes attaching the branch at the end of the neck.}
+\label{tab:cross}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llrrrr}
+\toprule
+Configuration & Wiring & GFLOPs & VisDrone & AI-TOD & UAVDT \\
+\midrule
+YOLO11n baseline        &: & 6.32  & $0.1458 \pm 0.0010$ & $0.1173 \pm 0.0013$ & $0.1421 \pm 0.0048$ \\
+Append-Fuse ($w{=}64$)  & append          & 11.14 & $0.1576 \pm 0.0011$ & $0.1230 \pm 0.0030$ & $0.1298 \pm 0.0082$ \\
+Append-Gate (ours)      & append + gate   & 13.31 & $0.1563 \pm 0.0011$ & $0.1211 \pm 0.0017$ & $0.1363 \pm 0.0125^{\dagger}$ \\
+GSF4 ($w{=}64$)         & insert          & 12.20 & $0.1507 \pm 0.0004$ & $0.1207 \pm 0.0084$ & $0.1308 \pm 0.0045$ \\
+GSF4 ($w{=}256$)        & insert          & 28.79 & $0.1599 \pm 0.0023$ & $0.1324 \pm 0.0019$ & $0.1447 \pm 0.0246$ \\
+\bottomrule
+\end{tabular}}
+\smallskip
+\raggedright\footnotesize $^{\dagger}$ six seeds; the other entries use three. \end{table}
+
+The efficiency argument does not carry over. On VisDrone append-and-fuse captures 84\% of
+the gain of the 28.79-GFLOP design at 39\% of its cost; on AI-TOD it captures 38\% at the
+same 39\%, i.e.\ exactly proportional, with no efficiency advantage at all. Nor does the
+wiring argument carry over: against a width-matched insertion design ($w{=}64$, 12.20
+GFLOPs), appending is worth $+0.0069$ AP on VisDrone but only $+0.0023$ on AI-TOD and
+$-0.0009$ on UAVDT, both inside the respective noise bands. The single-dataset conclusion
+of Section~\ref{sec:exp} is therefore a VisDrone statement, not a property of the
+construction. \begin{figure*}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_generalization.pdf}
+\caption{Adding a high-resolution scale helps only where the data needs it.
+(a) Change in COCO AP relative to the per-dataset baseline; error bars are the standard
+deviation over three seeds, asterisks mark effects exceeding twice that standard
+deviation. The same construction gains on VisDrone and AI-TOD and loses on UAVDT; the
+wide insertion design gains least and is the least stable. (b) Cumulative distribution of
+object size after letterboxing to $640\times640$, the input the detector actually sees. The shaded band marks objects below 16 pixels.}
+\label{fig:generalize}
+\end{figure*}
+
+\subsection{Why UAVDT fails: the assignment collapses onto the new level}
+
+Adding stride 4 does not merely add a scale; it changes where the loss is computed. We
+instrumented the task-aligned assigner and counted the anchors that receive a positive
+assignment for every ground-truth box. The share taken by the stride-4 level is 79.2\% on
+VisDrone and 91.7\% on UAVDT (Figure~\ref{fig:mechanism}a): on UAVDT the three coarser
+levels together receive under 9\% of the supervision, and the detector effectively becomes
+a single-scale stride-4 model. This collapse is geometric rather than a defect of the assigner. The median object is
+16.9 pixels on UAVDT; a stride-16 cell is 16 pixels wide, so a typical box contains at most
+one anchor at that level and none at stride 32. Balancing the top-$k$ selection per level,
+which we implemented and measured, moves the stride-8 share only from 2.7\% to 6.2\% while
+stride 4 remains at 91.4\%, because there are no in-box candidates to reallocate. The level also cannot simply be removed. Masking the stride-4 predictions of a trained
+four-level model before non-maximum suppression drops AP from 0.1582 to 0.0814 on VisDrone
+and from 0.1390 to 0.0642 on UAVDT (Figure~\ref{fig:mechanism}b). The level carries most of
+the detections; the problem is not that it is idle but that it is used where it is not
+needed. \begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_mechanism.pdf}
+\caption{The mechanism behind the dataset dependence.
+(a) Share of positive anchor assignments received by each detection level, measured with the
+task-aligned assigner on a trained four-level model. Supervision concentrates on stride 4,
+and more so on the dataset where the addition hurts.
+(b) AP of the same trained model with all four levels, and with the stride-4 predictions
+suppressed before NMS. Removing the level roughly halves AP on both datasets, so the level
+is essential to the model that was trained with it.}
+\label{fig:mechanism}
+\end{figure*}
+
+\subsection{Width does not rescue the addition}
+\label{sec:width}
+
+For reference, on VisDrone the deepest level produces almost no detections: stride 8 accounts
+for 81.9\% of detections, stride 16 for 16.9\% and stride 32 for 1.2\% on the baseline, and
+78.7/19.8/1.5/0.0\% with a stride-4 level present. The pyramid is inverted with respect to
+compute, reproducing and sharpening the observation of SPNet \cite{wang2026spnet}. A natural objection is that the UAVDT failure is only a matter of fusion width. We swept it. Using the same insertion topology with $w\in\{64,128,256\}$:
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+ & $w{=}64$ & $w{=}128$ & $w{=}256$ \\
+\midrule
+GFLOPs        & 12.20 & 16.46 & 28.79 \\
+$\Delta$AP    & $-0.0113$ & $-0.0066$ & $+0.0026$ \\
+seeds         & 0.1321/0.1345/0.1258 & 0.1359/0.1229/0.1476 & 0.1731/0.1303/0.1307 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The recovery is monotone in width, which confirms that UAVDT benefits from cross-scale mixing;
+but the ceiling is $+0.0026$ at 4.6$\times$ the baseline's compute, i.e.\ below the dataset's
+own two-standard-deviation threshold of 0.0095, and it rests on a single seed (0.1731) whose
+two siblings are below the baseline. On VisDrone and AI-TOD, by contrast, even the $w{=}64$
+member clears its threshold. Spending a further 20 GFLOPs therefore buys a UAVDT gain that
+cannot be distinguished from noise. Figure~\ref{fig:pareto3} places the three frontiers side by
+side. \begin{figure*}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_pareto3.pdf}
+\caption{Accuracy against compute on the three datasets, three seeds each; dotted lines mark
+the per-dataset baseline and error bars the between-seed standard deviation. The ordering of the
+designs is not a property of the construction but of the dataset: on VisDrone and AI-TOD the
+append family sits above the width-matched insertion design and both clear the baseline, whereas
+on UAVDT every configuration at $w{=}64$ and $w{=}128$ falls below it and only the 4.6$\times$
+insertion design returns to the baseline, without exceeding it significantly.}
+\label{fig:pareto3}
+\end{figure*}
+
+%-----------------------------------------------------------------------
+\section{Adaptive Injection}
+\label{sec:adaptive}
+
+The results above frame the problem as a binary decision that a practitioner has to make by
+hand: whether the data needs a high-resolution scale. We ask instead whether the network can
+make the decision itself, without being able to hurt itself in the process. \subsection{A zero-initialised residual gate}
+
+We keep the append-and-fuse topology and replace the hard-coded fusion with
+\begin{equation}
+P2' = \mathrm{up}(P2) + \alpha \, f\big(\mathrm{up}(P3) \Vert P2\big),
+\qquad \alpha_{\text{init}} = 0,
+\end{equation}
+where $\mathrm{up}(\cdot)$ is a $1\times1$ projection to the detection width, $f$ is a
+$1\times1$ followed by a $3\times3$ convolution, and $\alpha$ is a single learned scalar. At initialisation the branch contributes exactly zero, so the detector starts from a
+stride-4 feature that is a linear read-out of the backbone and can only move away from that
+state if the data rewards it. The usual concern with gating, saturation of a sigmoid gate on
+a full feature map, which we observed elsewhere in this study, where ten attention variants
+collapsed to a near-constant value with a cross-sample standard deviation below 0.02, does
+not apply: the gate here is a scalar residual with a non-zero gradient at zero. \subsection{Results}
+
+Table~\ref{tab:cross} and Figure~\ref{fig:adaptive} report the outcome. Adaptive injection
+retains $+0.0105$ AP on VisDrone and $+0.0038$ on AI-TOD, both beyond the two-standard-
+deviation criterion of their dataset, while on UAVDT the $-0.0122$ of the hard-coded variant
+becomes a non-significant $-0.0036$. Across the three datasets it is the only configuration
+in our suite that is never significantly worse than the baseline. \begin{figure*}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_adaptive_gate.pdf}
+\caption{Adaptive injection removes the harm without giving up the gain.
+(a) Hard-coded versus adaptive fusion on the three datasets; the arrow marks the recovery on
+UAVDT, where the loss becomes non-significant.
+(b) Value of the learned scalar gate after training. The magnitude stays between 0.2 and 0.3
+in all three cases, i.e.\ the identity path carries most of the stride-4 feature and the
+cross-scale branch acts as a correction. The sign differs, so the gate is not merely
+switching the branch off. (c) The modified construction.}
+\label{fig:adaptive}
+\end{figure*}
+
+\subsection{What the gate does and does not do}
+
+The learned values are 0.219 (VisDrone), $-0.221$ (AI-TOD) and 0.291 (UAVDT). The magnitude
+therefore does \emph{not} separate the datasets that benefit from those that do not, so the gate is
+not implementing an on/off decision; it settles at a small correction in every case, the identity
+path does the work, and the sign is free. The mechanism also explains the limit: a scalar gate
+scales the content of the branch but cannot remove the fourth detection level, which on UAVDT
+still dilutes the three coarse levels through the assignment collapse of
+Section~\ref{sec:generalize}. Adaptive injection bounds the damage (the effect becomes
+indistinguishable from zero) but does not turn a redundant level into a useful one. That is a
+weaker claim than a universal improvement, and we state it as such.
+
+%-----------------------------------------------------------------------
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Practical guidance.}
+If a high-resolution scale is to be added to a pretrained detector, attach it at the end of the
+network. On VisDrone, appending a stride-4 branch and fusing at width 64 gives 0.1576 AP at 11.14
+GFLOPs; width 128 gives 0.1585 at 15.63. Re-architecting the neck costs roughly 0.013 AP, which
+subsequent compute only partially recovers: the insertion design needs 28.79 GFLOPs to reach
+0.1599, and on UAVDT no width we tested recovers a significant gain at all. \paragraph{Deciding whether to add the scale.}
+Our cross-dataset results suggest a cheap pre-check. Instrument the assigner on a short run and
+measure the share of positive assignments taken by the stride-4 level. When that share approaches
+90\%, the level is absorbing the supervision of the coarser levels and the addition is likely to be
+neutral or harmful; when it stays near 80\%, as on VisDrone and AI-TOD, the four-level model
+benefits. The object-size distribution after letterboxing is an equally cheap proxy, and on our
+three datasets the two agree. Either measurement costs one epoch rather than a full grid. \paragraph{On reporting cost.}
+Report the head separately from the fusion module, since the former dominates; report the transfer
+ratio when a method is initialised from pretrained weights, since it is a first-order factor
+invisible in GFLOPs and parameters; and report latency at the batch size of the intended
+deployment, since single-image and throughput regimes disagree by a factor of four. \paragraph{Scope.}
+Two scopes apply. The wiring argument is a fine-tuning argument: a model trained from scratch has
+no transfer ratio to protect. The dataset argument is a scale-matching argument: a high-resolution
+level pays when objects occupy few pixels at the network input, and reverses when they do not. Neither is a statement about detectors in general. \section{Limitations}
+\label{sec:limitations}
+
+All experiments use one detector scale (YOLO11n) and a 50-epoch budget, so absolute AP values are
+lower than in work trained to convergence and only the within-suite ordering is meaningful. The
+resolution sweep covers VisDrone and UAVDT but not AI-TOD; since AI-TOD is the dataset with the
+smallest objects, it is the one most likely to benefit further, and its omission makes our central
+claim conservative rather than overstated. Three datasets is a small sample for a claim about dataset
+properties, and our boundary (roughly half of the objects below 16 pixels at the input) describes
+where the sign changed in these three, not a calibrated threshold. The AI-TOD batch size differs
+from the other two for memory reasons, so its absolute numbers are not directly comparable to ours
+elsewhere. ``Free at batch 1'' is a statement about small models on a fast GPU with roughly 4\,ms of
+fixed overhead; at larger model scale the arithmetic would dominate, and we report both batch sizes
+for that reason. The sparse-computation route of Section~\ref{sec:related} is analysed from
+block-occupancy statistics but not implemented. \section{Conclusion}
+\label{sec:conclusion}
+
+We set out to explain why high-resolution detection branches vary so much in reported benefit, and
+found that the question was framed at the wrong level. The cost of adding a level is concentrated in
+the detection head rather than in the fusion module, which is why designs differing only in their
+fusion operator differ little. The largest controllable factor within that family is the wiring order
+of the new branch, because it decides how much of the pretrained network survives. But the whole
+family is dominated by an intervention that costs no parameters and no architecture: raising the
+input resolution moves the detector's operating scale directly, gains five times as much on VisDrone,
+is the only intervention that helps on UAVDT, and at batch 1 costs nothing measurable in latency. The
+mechanism (the assignment collapses onto whatever level is finest) explains both the ceiling of the
+architectural route and the boundary beyond which neither route helps. We report the negative results,
+and the three occasions on which our own single-seed conclusions reversed, because a literature in
+which the effect sizes are close to the seed noise needs both. \section*{Declaration of competing interest}
+The authors declare that they have no known competing financial interests or personal relationships
+that could have appeared to influence the work reported in this paper.
+
+\section*{Data availability}
+VisDrone, AI-TOD and UAVDT are publicly available benchmarks. All configuration files, training and
+evaluation scripts and analysis tools used to produce the numbers in this paper are released with the
+manuscript.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation
+process}
+During the preparation of this work the author(s) used \textbf{[TOOL NAME]} in order to
+\textbf{[PURPOSE, e.g.\ improve the readability and organisation of the manuscript]}. After using this
+tool/service, the author(s) reviewed and edited the content as needed and take(s) full responsibility
+for the content of the published article.
+
+\bibliographystyle{elsarticle-num}
+\bibliography{refs}
+
+\end{document}

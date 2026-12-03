@@ -1,0 +1,64 @@
+# YOLO11n + SBFE3 (P3-P5)
+# SBFE3 returns three hidden=256 feature maps. Explicit Index layers below
+# unpack them before Detect; repeating [23,23,23] in Detect is invalid.
+
+nc: 24
+depth_multiple: 0.50
+width_multiple: 0.25
+max_channels: 1024
+
+# =========================
+# Backbone (unchanged)
+# =========================
+backbone:
+  - [-1, 1, Conv, [64, 3, 2]]           # 0
+  - [-1, 1, Conv, [128, 3, 2]]          # 1
+  - [-1, 2, C3k2, [256, False, 0.25]]   # 2
+  - [-1, 1, Conv, [256, 3, 2]]          # 3
+  - [-1, 2, C3k2, [512, False, 0.25]]   # 4
+  - [-1, 1, Conv, [512, 3, 2]]          # 5
+  - [-1, 2, C3k2, [512, True]]          # 6
+  - [-1, 1, Conv, [1024, 3, 2]]         # 7
+  - [-1, 2, C3k2, [1024, True]]         # 8
+  - [-1, 1, SPPF, [1024, 5]]            # 9
+  - [-1, 2, C2PSA, [1024]]              # 10
+
+# =========================
+# Head (P3-P5)
+# =========================
+head:
+  # P4
+  - [-1, 1, nn.Upsample, [None, 2, "nearest"]]   # 11
+  - [[-1, 6], 1, Concat, [1]]                     # 12
+  - [-1, 2, C3k2, [512, False]]                   # 13
+
+  # P3
+  - [-1, 1, nn.Upsample, [None, 2, "nearest"]]   # 14
+  - [[-1, 4], 1, Concat, [1]]                     # 15
+  - [-1, 2, C3k2, [256, False]]                   # 16  P3/out=256
+
+  # P4 refine
+  - [-1, 1, Conv, [256, 3, 2]]                    # 17
+  - [[-1, 13], 1, Concat, [1]]                    # 18
+  - [-1, 2, C3k2, [512, False]]                   # 19  P4/out=512
+
+  # P5
+  - [-1, 1, Conv, [512, 3, 2]]                    # 20
+  - [[-1, 10], 1, Concat, [1]]                    # 21
+  - [-1, 2, C3k2, [1024, True]]                   # 22  P5/out=1024
+
+  # =========================
+  # SBFE3: receives [P3(256), P4(512), P5(1024)]
+  #        aligns all to hidden=256, returns list of 3 tensors
+  # =========================
+  - [[16, 19, 22], 1, SBFE3, [256]]               # 23  out: list[T256, T256, T256]
+
+  # =========================
+  # Unpack the three hidden=256 outputs explicitly. Repeating [23, 23, 23]
+  # in Detect would pass nested channel lists to the detection head.
+  # =========================
+  - [23, 1, Index, [0]]                            # 24 -> P3
+  - [23, 1, Index, [1]]                            # 25 -> P4
+  - [23, 1, Index, [2]]                            # 26 -> P5
+
+  - [[24, 25, 26], 1, Detect, [nc]]                # 27
