@@ -31,7 +31,7 @@ reports four implemented and falsified alternatives as well as three occasions o
 single-seed conclusions reversed, because in this area the effect sizes are close to the seed noise.
 
 **Reproducibility.** All configuration files, training and evaluation scripts and analysis tools
-are released at [REPOSITORY URL]. The three benchmarks are public. The evaluation fixes ignore
+are released at https://github.com/Silence-313/safe-yolo-cm. The three benchmarks are public. The evaluation fixes ignore
 regions as `iscrowd` and uses `maxDets=500`.
 
 **Declarations.** The manuscript is original and is not under consideration elsewhere; it has a
@@ -39,10 +39,13 @@ single author, who approves the submission. The author declares no competing int
 generative AI use in manuscript preparation is included in the manuscript, as required by Elsevier
 policy.
 
-We suggest the following reviewers, none of whom has a conflict of interest with the author:
-[REVIEWER 1 - name, affiliation, email, expertise]
-[REVIEWER 2 - ...]
-[REVIEWER 3 - ...]
+We suggest the following reviewers, none of whom has a conflict of interest with the author (no shared
+institution, no co-authorship in the last five years, no current collaboration):
+
+[REVIEWER 1 - name, affiliation, email, one line on why: expertise in small-object detection or feature-pyramid design]
+[REVIEWER 2 - ... expertise in efficient detection / sparse or cascaded high-resolution computation]
+[REVIEWER 3 - ... expertise in aerial / UAV benchmark methodology or evaluation protocol]
+[REVIEWER 4 - optional, international, expertise in resolution-adaptive or super-resolution detection]
 
 Thank you for considering our work.
 

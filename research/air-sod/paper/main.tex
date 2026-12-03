@@ -164,6 +164,15 @@ Every configuration is trained with three seeds (0/1/2).
 Evaluation is COCO-style at \texttt{maxDets}=500 because single images contain up to 902 objects, with VisDrone ignore regions injected as \texttt{iscrowd}=1 so that unannotated objects are not counted as false positives.
 We report AP, AP$_{50}$ and AP$_S$.
 The baseline's seed standard deviation is 0.0010 AP, so we treat $2\sigma=0.0020$ as the significance threshold and additionally check whether seed intervals overlap, which for $n=3$ is more informative than a $t$-test.
+
+\paragraph{Use of AI assistants in the research process.}
+The training and evaluation code, the experiment orchestration and the statistical summaries reported
+here were developed with the assistance of large language model tools (DeepSeek Harness, and earlier
+ChatGPT, Claude and Gemini), operating under the author's direction. Every configuration, numeric
+result and conclusion was checked against the released per-run evaluation artefacts before being
+reported; no number in this paper was taken from a model output without such a check. The author
+designed the study, set the protocol, chose which comparisons to run, interprets all results, and takes
+full responsibility for the content.
 \subsection{The scale and the fusion interact}
 
 Individually, neither half of the standard recipe works. Adding a stride-4 branch without a fusion
@@ -384,7 +393,9 @@ spend the compute at all. The mechanism we will analyse in Section~\ref{sec:gene
 small-object accuracy is governed by the \emph{operating scale} of the detector (how many pixels
 an object covers at the input) and adding a stride-4 level is only one way to change it. Raising
 the input resolution is the other, and it is the one practitioners reach for last because it is
-assumed to be expensive. \subsection{Protocol}
+assumed to be expensive.
+
+\subsection{Resolution sweep protocol}
 
 We train the unmodified YOLO11n baseline at input sizes 640, 800, 960 and 1152, three seeds each,
 changing nothing else: same 50 epochs, same augmentation, same COCO initialisation, same
@@ -742,15 +753,16 @@ that could have appeared to influence the work reported in this paper.
 
 \section*{Data availability}
 VisDrone, AI-TOD and UAVDT are publicly available benchmarks. All configuration files, training and
-evaluation scripts and analysis tools used to produce the numbers in this paper are released with the
-manuscript.
+evaluation scripts and analysis tools used to produce the numbers in this paper are available at
+\url{https://github.com/Silence-313/safe-yolo-cm}.
 
 \section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation
 process}
-During the preparation of this work the author(s) used \textbf{[TOOL NAME]} in order to
-\textbf{[PURPOSE, e.g.\ improve the readability and organisation of the manuscript]}. After using this
-tool/service, the author(s) reviewed and edited the content as needed and take(s) full responsibility
-for the content of the published article.
+During the preparation of this work the author used DeepSeek Harness, and earlier ChatGPT, Claude and
+Gemini, in order to assist with code development, experiment orchestration, the analysis of results,
+and the drafting and editing of the manuscript. After using these tools and services, the author
+reviewed and edited all content as needed and takes full responsibility for the content of the
+published article.
 
 \bibliographystyle{elsarticle-num}
 \bibliography{refs}
